@@ -5351,8 +5351,8 @@ dependencies = [
 
 [[package]]
 name = "omp-voice"
-version = "19.8.3"
-source = "git+https://github.com/can1357/oh-my-pi#15fa4caa8e0e0d6ac55de904a615846b316f1ab0"
+version = "19.8.14"
+source = "git+https://github.com/can1357/oh-my-pi#3766207235cff9469925705895436938820722e6"
 dependencies = [
  "async-trait",
  "bytes",
