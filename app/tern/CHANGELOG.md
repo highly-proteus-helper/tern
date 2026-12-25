@@ -24,6 +24,7 @@ versions (`src/changelog.rs`).
 
 #### iOS & Android
 
+- On Android, talk to omp on another computer with `/live` through your phone's microphone and speaker or a headset, also with the screen off
 - Pull a hidden picture-in-picture block inward from either screen edge and release to bring it back, or tap its edge tab as before
 
 #### Plugins
@@ -74,6 +75,7 @@ versions (`src/changelog.rs`).
 - Emails with a stray slash inside a link or image tag never finished opening
 - A program in the terminal offering a drag with a malformed preview picture could crash Tern by running it out of memory
 - In the web client, screen readers could still find a sheet page's buttons after you went back from it
+- On desktop, a `/live` call from another computer could leave the microphone open if you allowed it too late or disconnected from that computer
 
 #### Browser blocks
 

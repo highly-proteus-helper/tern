@@ -2158,11 +2158,11 @@ pub(in crate::session) mod failures {
 	/// A host's daemon as a window hears it: run `run`, with a pane out of
 	/// sight, whose program fails, and one in front.
 	pub(in crate::session) struct Host {
-		client: Client,
-		run:    u64,
+		pub(super) client: Client,
+		run:               u64,
 		/// The daemon's id of the pane out of sight.
-		pane:   u64,
-		layout: String,
+		pub(super) pane:   u64,
+		layout:            String,
 	}
 
 	impl Host {
@@ -2196,7 +2196,7 @@ pub(in crate::session) mod failures {
 			hosts::tagged(host, self.pane)
 		}
 
-		fn welcome(&self) -> Welcome {
+		pub(super) fn welcome(&self) -> Welcome {
 			Welcome {
 				ids:      1 << 20,
 				layout:   Some(self.layout.clone()),
@@ -2400,6 +2400,61 @@ pub(in crate::session) mod failures {
 		a.connects(&mut s, 1, Some(2));
 		assert_eq!((told(&s, on_a), told(&s, on_b)), (1, 1));
 		assert!(listed(&s, on_a) && listed(&s, on_b));
+	}
+}
+
+/// Its user pairs again with a host that stalled, and the client that reached
+/// it is replaced. That one says nothing any more, neither of its link nor
+/// that it is lost, and the new one's connection may have its number. The
+/// call the window hosts for it ends all the same, or a phone's microphone
+/// would stay open; another host's call goes on. So does the call end when its
+/// user disconnects from the host.
+#[cfg(desktop)]
+#[test]
+fn a_client_that_goes_ends_its_hosts_call_and_no_other() {
+	use failures::{Host, window};
+
+	use crate::{
+		daemon::wire::{LiveAsk, Reply},
+		live_audio::tests as live,
+	};
+
+	for theirs in [true, false] {
+		let (rig, mut s) = (live::rig(), window());
+		s.live = rig.live.clone();
+		// The program in `host`'s pane offers a call: its side runs on the
+		// phone, and its peer has the microphone.
+		let calls = |s: &mut Session, host: &Host| {
+			let (opens, opened) = flume::unbounded();
+			rig.says.send(Ok(())).unwrap();
+			let open = move || _ = opens.send(());
+			rig.starts.send(Box::new(open)).unwrap();
+			let ask = LiveAsk::Offer;
+			let offer = Reply::LiveCall { pane: host.pane, call: "c".to_owned(), ask };
+			host.client.hear(offer);
+			s.poll();
+			live::next(&opened);
+		};
+		let (stalled, other) = (Host::new(7), Host::new(8));
+		let host = hosts::host_of(stalled.attach(&mut s, "me@box"));
+		other.attach(&mut s, "me@desk");
+		// The phone's one call: the stalled host's, or the other's.
+		calls(&mut s, if theirs { &stalled } else { &other });
+
+		let paired = stalled.relaunched();
+		assert_eq!(paired.client.conn_id(), stalled.client.conn_id());
+		s.attach_host(host, paired.client.clone(), paired.welcome());
+		assert_eq!(rig.open(), usize::from(!theirs), "the replaced client's call ends, no other");
+		if theirs {
+			live::let_go(&rig.gone);
+			// The calls' thread frees the phone in the turn that lets its side
+			// go, and is past that once it is held up.
+			drop(live::hold_up());
+			calls(&mut s, &paired);
+		}
+
+		s.detach_host(host);
+		assert_eq!(rig.open(), usize::from(!theirs), "a disconnected host's call ends, no other");
 	}
 }
 
