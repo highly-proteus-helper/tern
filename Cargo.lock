@@ -8022,6 +8022,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "flume",
+ "getrandom 0.4.3",
  "libc",
  "parking_lot",
  "serde",
@@ -9857,6 +9858,7 @@ dependencies = [
  "sha1 0.11.0",
  "sha2 0.11.1",
  "smallvec",
+ "socket2",
  "stencil-acp",
  "stencil-archive",
  "stencil-ast",

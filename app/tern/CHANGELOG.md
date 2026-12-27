@@ -37,12 +37,18 @@ versions (`src/changelog.rs`).
 - **One project name**: rename a new window's first tab once to update the tab, session and window together
 - Close block shortcuts close the focused pane, then its tab if empty, and the window if it was the last tab
 - Browser automation allowlists now restrict navigation to HTTP and HTTPS and enforce host restrictions on network loads more strictly.
+- Remote hosts honor `no-port-forwarding` in `authorized_keys`: logging in with such a key loads browser blocks' pages from your machine, not through the host
 - A third block in a tab now stacks below the right one and leaves the left one at full height, instead of taking a row across the bottom
 - In many themes, running dots, timers and progress are blue or cyan instead of orange, so they no longer look like warnings
+- Terminals use less memory for their scrollback, most of all when it holds many links
 
 #### iOS & Android
 
 - On Android, scrolling and dragging follow your finger more closely
+
+#### macOS
+
+- Browser blocks parked by scripts keep running without sending every frame to the window
 
 #### omp & agent chats
 
@@ -56,11 +62,15 @@ versions (`src/changelog.rs`).
 
 ### Fixed
 
+- The Laravel version prompt reads the installed framework version without running project code, and prompt segments skip special files
+- Toggling, resizing or moving the Files sidebar, side tab bar, widget bar, Agent Inspector or parked pile in one window changed every other window; each window now keeps its own, also after a relaunch
+- On a shared computer, another user could run code in your account when you opened a binary with IDA, Ghidra or Binary Ninja
 - Deleting or discarding files in a git block could remove files outside the repository through a folder that had become a symlink
 - Git branch names and revisions that start with a dash could be read as command options, and Git Undo accepted malformed branch records
-- Showing or hiding the Files sidebar in one window did the same in every other window; each window now keeps its own, also after a relaunch
+- Opening `.gitattributes` or `.gitignore` files with complex macros or wildcard patterns could freeze the editor or exhaust memory
 - Encrypted PDFs that declare a longer key than their encryption uses failed to open
 - Opening a malformed PDF whose bookmarks or links point back at themselves crashed Tern
+- Binary property lists that are too large or deeply nested now show basic file information instead of stalling the preview
 - Edit Cell crashed Tern on deeply nested XML instead of reporting an error
 - Opening Word documents with oversized tables or too much content could run Tern out of memory instead of showing an error
 - Opening an email with thousands of forwarded messages nested inside each other crashed Tern
@@ -71,10 +81,14 @@ versions (`src/changelog.rs`).
 - Pasting a long query into Manual search could freeze Tern; searches over 16 distinct words or 4096 bytes now return no results
 - Scrolling a long pane off and back to the bottom, or loading a surface stylesheet, could stutter for a frame
 - A malformed TIFF image could crash Tern by running it out of memory
+- Opening a malformed ELF binary could crash Tern by running it out of memory
 - Opening an oversized Speedscope profile could use gigabytes of memory before Tern turned it down
+- Opening a small, maliciously crafted tar archive could run Tern out of memory
 - Emails with a stray slash inside a link or image tag never finished opening
 - A program in the terminal offering a drag with a malformed preview picture could crash Tern by running it out of memory
 - In the web client, screen readers could still find a sheet page's buttons after you went back from it
+- On a host shared by several people, one account's unresponsive session daemon could keep everyone else from connecting
+- Damaged saved scrollback could crash Tern when it was saved again after a program had printed very many links
 - On desktop, a `/live` call from another computer could leave the microphone open if you allowed it too late or disconnected from that computer
 
 #### Browser blocks
@@ -105,6 +119,10 @@ versions (`src/changelog.rs`).
 #### Plugins
 
 - Overlapping `tern.secrets.set` calls for one name could fail or store a mix of both values when the system keychain was unavailable
+
+#### Remote
+
+- Accounts denied by the host’s login policy can no longer update the system service over the link
 
 #### Tabs
 
@@ -173,6 +191,7 @@ versions (`src/changelog.rs`).
 
 - Plugins and SDK apps could get the wrong characters from Shift, the numeric keypad or accents
 - Plugins could miss finished agents, focus changes and closed panes, or hear of them late
+- Plugin blocks from a remote host could stay blank after reconnecting if the plugin was updated meanwhile
 - Go SDK apps could hang or use a full CPU core once their input closed
 
 #### macOS

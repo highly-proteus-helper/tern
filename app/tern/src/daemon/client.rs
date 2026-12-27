@@ -606,7 +606,7 @@ pub enum Update {
 	/// [`Client::shared_hosts`].
 	SharedHosts(Vec<wire::SharedHost>),
 	/// The daemon's plugin catalog (JSON) after a reload of `plugin` (empty:
-	/// all of them).
+	/// all of them), or as a reconnected link's welcome gave it (all).
 	Plugins {
 		/// The catalog.
 		catalog: String,

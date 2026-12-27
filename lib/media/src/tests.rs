@@ -200,12 +200,7 @@ fn svg_fonts_are_shared_until_a_face_is_registered() {
 	assert!(Arc::ptr_eq(&before, &same));
 
 	fonts
-		.add_face(
-			"Another family",
-			&fixtures().join("GeistVariable.ttf"),
-			(100.0, 900.0),
-			false,
-		)
+		.add_face("Another family", &fixtures().join("GeistVariable.ttf"), (100.0, 900.0), false)
 		.unwrap();
 	let after = SvgFonts::of(&mut fonts).typesetter();
 	assert!(!Arc::ptr_eq(&before, &after));
