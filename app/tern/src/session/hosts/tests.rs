@@ -18,7 +18,7 @@ fn restoring_a_host_is_silent_but_an_explicit_connection_always_reports_failure(
 		s.daemon
 			.attempts
 			.tx
-			.send(Attempt::Finished { host, reason, result: Err(unreachable()) })
+			.send(Attempt::Finished { host, attempt: 0, reason, result: Err(unreachable()) })
 			.expect("sent");
 		assert!(s.poll_attempts(), "the attempt landed");
 		assert_eq!(
@@ -39,6 +39,31 @@ fn restoring_a_host_is_silent_but_an_explicit_connection_always_reports_failure(
 	s.settings.host_notices = false;
 	assert!(!fail(&mut s, host, ConnectReason::SwitchWindow));
 	assert!(fail(&mut s, host, ConnectReason::Explicit));
+}
+
+/// The user cancels a host while it connects, and the next one gets its slot:
+/// why the first could not connect is not said of the second.
+#[test]
+#[cfg(native)]
+fn a_cancelled_hosts_failure_is_not_the_next_ones() {
+	let dir = tempfile::tempdir().expect("a config directory");
+	// SAFETY: nextest runs each test in a process of its own; nothing
+	// else reads the environment here.
+	unsafe { std::env::set_var(crate::settings::CONFIG_DIR_ENV, dir.path()) };
+	let mut s =
+		Session::new(crate::settings::Settings::default(), std::path::PathBuf::from("/tmp"), true);
+	let gone = s.add_host("me@gone.invalid").expect("a host");
+	s.disconnect_host(gone);
+	let next = s.stage_host("me@desk").expect("a host");
+	assert_eq!(next, gone, "it gets the slot");
+
+	while s.daemon.attempts.rx.is_empty() {
+		std::thread::sleep(Duration::from_millis(5));
+	}
+	s.poll_attempts();
+	let next = s.host(next).expect("the host");
+	assert_eq!((next.address(), &next.link.state), ("me@desk", &HostState::Connecting));
+	assert!(s.out.toasts.is_empty(), "nothing went wrong with it");
 }
 
 /// The hosts a host's machine shares are offered once each, by the
@@ -470,7 +495,7 @@ fn a_pairing_failure_blames_the_code_only_when_the_host_took_no_key() {
 		s.daemon
 			.attempts
 			.tx
-			.send(Attempt::Paired { host, result: Err(error), name })
+			.send(Attempt::Paired { host, attempt: 0, result: Err(error), name })
 			.expect("sent");
 		s.out.toasts.clear();
 		assert!(s.poll_attempts(), "{address}: the attempt landed");

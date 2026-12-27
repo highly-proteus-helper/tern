@@ -1519,6 +1519,103 @@ fn a_host_saved_where_nothing_answers_logs_in_by_another_way_pinned_to_its_key()
 	drop(silent);
 }
 
+/// The user cancels a host that is slow to connect and connects to another,
+/// which gets its place in the window. The first one's login still finishes,
+/// before the second's or after it: it is hung up on, and what the user types
+/// for the second reaches the second.
+#[test]
+fn a_cancelled_host_never_answers_for_the_one_connected_after_it() {
+	use stencil_net::testing::shim::{Fault, Shim};
+	use tern::session::hosts::HostState;
+
+	// The window's keys and pins are its process's: a private one of its own.
+	const CHILD_DIR: &str = "TERN_TEST_CANCELLED_HOST_DIR";
+	let Some(dir) = std::env::var_os(CHILD_DIR) else {
+		let (_tmp, dir) = scratch();
+		let status = Command::new(std::env::current_exe().expect("the test binary"))
+			.args([
+				"--exact",
+				"remote::a_cancelled_host_never_answers_for_the_one_connected_after_it",
+				"--nocapture",
+			])
+			.env(CHILD_DIR, &dir)
+			.env(tern::settings::CONFIG_DIR_ENV, &dir)
+			.status()
+			.expect("run in a private profile");
+		assert!(status.success(), "the child exited with {status}");
+		return;
+	};
+	let window = PathBuf::from(dir);
+	let me = key(&window.join("id_me"));
+	tern::device::import(&stencil_secrets::secrets(), &window.join("id_me"))
+		.expect("the device key");
+	let runtime = tokio::runtime::Runtime::new().expect("runtime");
+	// A host behind a wire that carries nothing yet.
+	let host = || {
+		let (tmp, dir) = scratch();
+		authorize(&dir, &[&me]);
+		let server = serve(&dir, 0);
+		let shim = runtime
+			.block_on(Shim::start((std::net::Ipv4Addr::LOCALHOST, server.port).into()))
+			.expect("the wire");
+		shim.set(Fault::Blackhole);
+		let spec = HostSpec { host: String::from("127.0.0.1"), port: shim.addr().port(), user: None };
+		KnownHosts::at(window.join("known_hosts"))
+			.trust(&spec.authority(), &server.fingerprint)
+			.expect("pin");
+		(tmp, dir, server, shim, spec.to_string())
+	};
+	let wait = |s: &mut Session, what: &str, done: &dyn Fn(&Session) -> bool| {
+		let deadline = Instant::now() + WAIT;
+		while !done(s) {
+			assert!(Instant::now() < deadline, "waited for {what}");
+			let _ = s.poll();
+			thread::sleep(Duration::from_millis(20));
+		}
+	};
+
+	for late in [false, true] {
+		let (_cancelled_tmp, _, cancelled, slow, address) = host();
+		let (_wanted_tmp, dir, _wanted, wire, wanted) = host();
+		let mut s = Session::new(Settings::default(), window.clone(), true);
+		s.set_wake(stencil_thread::Wake::Noop);
+		let gone = s.add_host(&address).expect("a host");
+		wait(&mut s, "its login under way", &|_| slow.dropped().0 > 0);
+		s.disconnect_host(gone);
+		let id = s.add_host(&wanted).expect("a host");
+		assert_eq!(id, gone, "it gets the cancelled one's place");
+
+		let connected = |s: &Session| {
+			s.host(id)
+				.is_some_and(|h| h.link.state == HostState::Connected)
+		};
+		if late {
+			wire.set(Fault::Pass);
+			wait(&mut s, "the wanted host", &connected);
+		}
+		slow.set(Fault::Pass);
+		let left = || {
+			cancelled
+				.log
+				.lock()
+				.iter()
+				.any(|line| line.contains(" left ("))
+		};
+		wait(&mut s, "the cancelled host's login to be hung up on", &|s| {
+			assert!(late || !connected(s), "the cancelled host answers for {wanted}");
+			left()
+		});
+		wire.set(Fault::Pass);
+		wait(&mut s, "the wanted host", &connected);
+
+		let pane = s.focus_id().expect("a pane");
+		assert_eq!((host_of(pane), s.host(id).map(|h| h.address())), (id, Some(&*wanted)));
+		type_into(&mut s, pane, "echo \"on $(basename \"${TERN_PANE_SOCKET%/*}\").\"\r");
+		let on = format!("on {}.", dir.file_name().expect("a name").to_string_lossy());
+		wait_pane(&mut s, pane, "the wanted host's shell", |text| text.contains(&on));
+	}
+}
+
 #[test]
 fn the_devices_own_key_logs_in_without_an_agent_or_key_files() {
 	let (_tmp, dir) = scratch();

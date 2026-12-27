@@ -346,6 +346,10 @@ pub struct Host {
 	/// windows instead (`view::picker::offer_host_windows`).
 	#[cfg(native)]
 	pub new_session:   bool,
+	/// Its last connection attempt ([`Attempts::number`]): another's outcome
+	/// is an earlier one's, or a host's that had its slot before.
+	#[cfg(native)]
+	attempt:           u64,
 	/// A reconnecting cloud host's lifecycle worker and displayed link.
 	#[cfg(desktop)]
 	cloud_resume:      CloudResume,
@@ -697,6 +701,8 @@ impl Host {
 			picked: None,
 			#[cfg(native)]
 			new_session: false,
+			#[cfg(native)]
+			attempt: 0,
 			#[cfg(desktop)]
 			cloud_resume: CloudResume::default(),
 			settable: false,
@@ -935,16 +941,22 @@ enum ConnectReason {
 enum Attempt {
 	/// A finished handshake.
 	Finished {
-		host:   HostId,
-		reason: ConnectReason,
-		result: Result<(Client, Welcome), ConnectError>,
+		host:    HostId,
+		attempt: u64,
+		reason:  ConnectReason,
+		result:  Result<(Client, Welcome), ConnectError>,
 	},
 	/// A finished handshake with a "Connect from mobile" code, to the host
 	/// it calls `name`.
-	Paired { host: HostId, result: Result<(Client, Welcome), ConnectError>, name: String },
+	Paired {
+		host:    HostId,
+		attempt: u64,
+		result:  Result<(Client, Welcome), ConnectError>,
+		name:    String,
+	},
 	/// The provider is waking the paused machine.
 	#[cfg(hosts)]
-	Resuming { host: HostId, started: Option<Instant> },
+	Resuming { host: HostId, attempt: u64, started: Option<Instant> },
 	/// A lifecycle check finished; the client still owns reconnecting.
 	#[cfg(hosts)]
 	ResumeFinished {
@@ -954,23 +966,34 @@ enum Attempt {
 	},
 	/// The provider no longer has this machine.
 	#[cfg(hosts)]
-	Gone { host: HostId, started: Option<Instant> },
+	Gone { host: HostId, attempt: u64, started: Option<Instant> },
 }
 
 /// The channel connection workers report on.
 #[cfg(native)]
 pub(super) struct Attempts {
 	/// Cloned into each worker.
-	tx: Sender<Attempt>,
+	tx:   Sender<Attempt>,
 	/// Drained by [`Session::poll`].
-	rx: Receiver<Attempt>,
+	rx:   Receiver<Attempt>,
+	/// The last one's number ([`Self::number`]).
+	last: u64,
+}
+
+#[cfg(native)]
+impl Attempts {
+	/// The next attempt's number: slots are reused, these are not.
+	const fn number(&mut self) -> u64 {
+		self.last += 1;
+		self.last
+	}
 }
 
 #[cfg(native)]
 impl Default for Attempts {
 	fn default() -> Self {
 		let (tx, rx) = flume::unbounded();
-		Self { tx, rx }
+		Self { tx, rx, last: 0 }
 	}
 }
 
@@ -1623,12 +1646,14 @@ impl Session {
 	/// ([`Self::pair_host`]).
 	fn connect_paired(&mut self, id: HostId, link: remote::pair::Link) {
 		tracing::debug!(host = id, "remote pairing requested");
+		let attempt = self.daemon.attempts.number();
 		let Some(host) = self.host_mut(id) else {
 			return;
 		};
 		let Some(spec) = host.spec.clone() else {
 			return;
 		};
+		host.attempt = attempt;
 		host.link.state = HostState::Connecting;
 		host.settable = false;
 		host.changed_key = None;
@@ -1661,7 +1686,7 @@ impl Session {
 						result = Ok(connected);
 					}
 				}
-				let _ = tx.send(Attempt::Paired { host: id, result, name: link.name });
+				let _ = tx.send(Attempt::Paired { host: id, attempt, result, name: link.name });
 				wake.wake();
 			});
 		if let Err(error) = spawned {
@@ -1829,6 +1854,7 @@ impl Session {
 			key: None,
 			picked: None,
 			new_session: false,
+			attempt: 0,
 			#[cfg(hosts)]
 			cloud_resume: CloudResume::default(),
 			settable: false,
@@ -1881,7 +1907,7 @@ impl Session {
 	/// Has host `id`'s pairing end as a computer refusing the code ends it
 	/// (automation: goldens show the refusal without a network).
 	pub fn refuse_pairing(&mut self, id: HostId) {
-		let Some(name) = self.host(id).map(|h| h.name.clone()) else {
+		let Some((attempt, name)) = self.host(id).map(|h| (h.attempt, h.name.clone())) else {
 			return;
 		};
 		let denial = remote::Denial {
@@ -1896,7 +1922,7 @@ impl Session {
 			.daemon
 			.attempts
 			.tx
-			.send(Attempt::Paired { host: id, result, name });
+			.send(Attempt::Paired { host: id, attempt, result, name });
 		self.poll_attempts();
 	}
 
@@ -2065,12 +2091,14 @@ impl Session {
 		tracing::debug!(host = id, "remote daemon connection requested");
 		let own = self.window_key.clone();
 		let ephemeral = self.ephemeral;
+		let attempt = self.daemon.attempts.number();
 		let Some(host) = self.host_mut(id) else {
 			return;
 		};
 		let Some(spec) = host.spec.clone() else {
 			return;
 		};
+		host.attempt = attempt;
 		host.link.state = HostState::Connecting;
 		host.settable = false;
 		host.changed_key = None;
@@ -2102,14 +2130,14 @@ impl Session {
 						&spec.to_string(),
 						secrets,
 						|| {
-							let _ = tx.send(Attempt::Resuming { host: id, started: None });
+							let _ = tx.send(Attempt::Resuming { host: id, attempt, started: None });
 							wake.wake();
 						},
 						|| result = remote::connect_with(&spec, &options),
 					) {
 						Ok(Some(ResumeAction::Retry | ResumeAction::Resume)) => {},
 						Ok(Some(ResumeAction::Gone)) => {
-							let _ = tx.send(Attempt::Gone { host: id, started: None });
+							let _ = tx.send(Attempt::Gone { host: id, attempt, started: None });
 							wake.wake();
 							return;
 						},
@@ -2117,7 +2145,7 @@ impl Session {
 						Err(error) => result = Err(ConnectError::Protocol(error)),
 					}
 				}
-				let _ = tx.send(Attempt::Finished { host: id, reason, result });
+				let _ = tx.send(Attempt::Finished { host: id, attempt, reason, result });
 				wake.wake();
 			});
 		if let Err(error) = spawned {
@@ -2282,6 +2310,7 @@ impl Session {
 			return;
 		};
 		let started = Instant::now();
+		let attempt = host.attempt;
 		let resume = &mut host.cloud_resume;
 		// The saved record is read on the worker, not the UI thread.
 		if !cloud_resume_due(None, resume.in_flight.is_some(), resume.last_attempt, link, started) {
@@ -2297,11 +2326,11 @@ impl Session {
 			stencil_thread::Builder::new("tern-resume", stencil_thread::Qos::User).spawn(move || {
 				let _span = tracing::debug_span!("remote_resume", host = id).entered();
 				let result = wake_cloud(&address, secrets, || {
-					let _ = tx.send(Attempt::Resuming { host: id, started: Some(started) });
+					let _ = tx.send(Attempt::Resuming { host: id, attempt, started: Some(started) });
 					wake.wake();
 				});
 				let attempt = if matches!(&result, Ok(Some(ResumeAction::Gone))) {
-					Attempt::Gone { host: id, started: Some(started) }
+					Attempt::Gone { host: id, attempt, started: Some(started) }
 				} else {
 					Attempt::ResumeFinished { host: id, started, result }
 				};
@@ -2559,14 +2588,16 @@ impl Session {
 		}
 		let changed = !attempts.is_empty();
 		for attempt in attempts {
-			let (host, result, reason, paired) = match attempt {
-				Attempt::Finished { host, reason, result } => (host, result, reason, None),
-				Attempt::Paired { host, result, name } => {
-					(host, result, ConnectReason::Explicit, Some(name))
+			let (host, attempt, result, reason, paired) = match attempt {
+				Attempt::Finished { host, attempt, reason, result } => {
+					(host, attempt, result, reason, None)
+				},
+				Attempt::Paired { host, attempt, result, name } => {
+					(host, attempt, result, ConnectReason::Explicit, Some(name))
 				},
 				#[cfg(hosts)]
-				Attempt::Resuming { host, started } => {
-					if let Some(h) = self.host_mut(host) {
+				Attempt::Resuming { host, attempt, started } => {
+					if let Some(h) = self.host_mut(host).filter(|h| h.attempt == attempt) {
 						match started {
 							Some(started) => h.cloud_resume.resuming(started, &mut h.link.state),
 							None => h.link.state = HostState::Resuming,
@@ -2580,17 +2611,18 @@ impl Session {
 					continue;
 				},
 				#[cfg(hosts)]
-				Attempt::Gone { host, started } => {
+				Attempt::Gone { host, attempt, started } => {
 					if let Some(started) = started {
 						self.finish_cloud_resume(host, started, Ok(Some(ResumeAction::Gone)));
-					} else {
+					} else if self.host(host).is_some_and(|h| h.attempt == attempt) {
 						self.cloud_host_gone(host);
 					}
 					continue;
 				},
 			};
-			if self.host(host).is_none() {
-				// Canceled while connecting.
+			if self.host(host).is_none_or(|h| h.attempt != attempt) {
+				// Canceled while connecting, though another host may have its slot
+				// by now, or connecting again since.
 				if let Ok((client, _)) = result {
 					client.detach();
 				}
