@@ -369,6 +369,7 @@ impl RetainedComponent for FilesPane {
 						aria-multiselectable="true" aria-label={body_aria}>
 						<div class="rows" style="position:relative;flex:none;width:100%"/>
 					</div>
+					<div class="kit-bar-host"/>
 					<div class="ft-path" aria-hidden="true"/>
 					<div class="ft-ta" class:on={!props.ta_text.is_empty()} class:miss={props.ta_miss}
 						aria-hidden="true">{props.ta_text.as_str()}</div>
@@ -727,6 +728,11 @@ fn mount(app: &mut Tern) {
 	app.tree.root = root;
 	let tabs = part(&app.ui, root, &["ft-head", "ft-views"]).expect("mounted Files pane tabs");
 	let items = items(app).expect("mounted Files pane items");
+	let body = part(&app.ui, root, &["ft-main", "ft-body"]).expect("mounted Files pane body");
+	// Beside the scroller, not in it: the body's edge fades would cut the bar.
+	let bar_host =
+		part(&app.ui, root, &["ft-main", "kit-bar-host"]).expect("mounted Files pane bar host");
+	stencil_kit::Scrollbar::attach(&mut app.ui, bar_host, body).observe_content(&mut app.ui, items);
 	app.ui
 		.set_uniform_items(items, stencil_ui::ItemSelection::Widget, 0, stride);
 	app.ui.on_item_demand(items, |doc, items| {

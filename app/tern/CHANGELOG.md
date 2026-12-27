@@ -21,10 +21,12 @@ versions (`src/changelog.rs`).
 - **Find uses from a definition**: ⌘/Ctrl-click or F12 on a symbol's definition lists its uses without the declaration
 - **Turn off bold and italics**: switches beside the Bold, Italic and Bold italic fonts draw that terminal text in the regular font (Settings › Appearance › Text)
 - Settings › Appearance › Text › Synthetic italics: turn off to keep italic terminal text upright when its font has no italic
+- Files › Changes lists ovnfs checkouts with uncommitted work and opens their changes for review.
 
 #### iOS & Android
 
 - On Android, talk to omp on another computer with `/live` through your phone's microphone and speaker or a headset, also with the screen off
+- **Try a demo**: open a demo computer inside the app, without a computer or network, and take a guided tour of its terminals, scripted agent, Git, files and more
 - Pull a hidden picture-in-picture block inward from either screen edge and release to bring it back, or tap its edge tab as before
 
 #### Plugins
@@ -41,6 +43,8 @@ versions (`src/changelog.rs`).
 - A third block in a tab now stacks below the right one and leaves the left one at full height, instead of taking a row across the bottom
 - In many themes, running dots, timers and progress are blue or cyan instead of orange, so they no longer look like warnings
 - Terminals use less memory for their scrollback, most of all when it holds many links
+- **Unified scrollbars**: lists and panes across Tern share the chat scrollbar, easier to see, grab and drag, and Git diffs no longer bury it under red and green bars
+- Tern takes about 22 MB less disk space
 
 #### iOS & Android
 
@@ -76,7 +80,9 @@ versions (`src/changelog.rs`).
 - Opening an email with thousands of forwarded messages nested inside each other crashed Tern
 - In SQLite, declining a commit could mark a comment instead of the SQL keyword or crash on non-ASCII text
 - Some damaged RAR files could not be listed, or failed to open without saying what was wrong
+- On desktop, a `/live` call from another computer could leave the microphone open if you allowed it too late or disconnected from that computer
 - Hovering over a file path followed by a long run of punctuation in the terminal could make Tern pause
+- Terminal programs that queried unsupported colors received their own queries back as replies
 - Task boards could slow down when card text contained many unmatched brackets or backticks
 - Pasting a long query into Manual search could freeze Tern; searches over 16 distinct words or 4096 bytes now return no results
 - Scrolling a long pane off and back to the bottom, or loading a surface stylesheet, could stutter for a frame
@@ -89,7 +95,6 @@ versions (`src/changelog.rs`).
 - In the web client, screen readers could still find a sheet page's buttons after you went back from it
 - On a host shared by several people, one account's unresponsive session daemon could keep everyone else from connecting
 - Damaged saved scrollback could crash Tern when it was saved again after a program had printed very many links
-- On desktop, a `/live` call from another computer could leave the microphone open if you allowed it too late or disconnected from that computer
 
 #### Browser blocks
 
@@ -110,6 +115,7 @@ versions (`src/changelog.rs`).
 
 #### omp & agent chats
 
+- Screenshots taller or wider than 4096 px showed as empty previews in chats
 - Antigravity's model picker offered thinking levels the highlighted model doesn't have, and picking it could warn about a missing effort level
 - Long agent chats could freeze or drop frames while receiving large updates or running with Clawdi open
 - Text just typed in omp's composer disappeared for a moment after an arrow key, a paste or a word delete while omp was busy

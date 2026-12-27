@@ -736,6 +736,8 @@ pub mod client;
 pub mod copy;
 #[cfg(native)]
 pub mod ctl;
+#[cfg(unix)]
+pub mod demo;
 pub mod git;
 pub mod identity;
 #[cfg(native)]

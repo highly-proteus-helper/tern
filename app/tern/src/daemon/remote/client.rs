@@ -543,6 +543,11 @@ pub fn connect(spec: &HostSpec) -> Result<(Client, Welcome), ConnectError> {
 /// # Errors
 /// See [`ConnectError`].
 pub fn connect_with(spec: &HostSpec, options: &Options) -> Result<(Client, Welcome), ConnectError> {
+	#[cfg(unix)]
+	if spec.is_demo() {
+		return crate::daemon::demo::connect(&options.window, options.every)
+			.map_err(ConnectError::unreachable);
+	}
 	let known = KnownHosts::at(&options.known_hosts);
 	let link = Link::new(spec, options, &known);
 	let (pinned, seen, trusted) = (link.pinned.clone(), Arc::clone(&link.seen), link.trusted());

@@ -229,6 +229,8 @@ pub mod theme_picker;
 pub mod thumbs;
 pub mod tmux;
 pub mod touch;
+#[cfg(unix)]
+pub mod tour;
 mod transcript;
 #[cfg(desktop)]
 pub mod transfer;
@@ -635,6 +637,9 @@ pub struct Tern {
 	/// The in-app scanner for pairing codes ([`scan`]).
 	#[cfg(native)]
 	pub scan:                 scan::Sheet,
+	/// The demo computer's guided tour ([`tour`]).
+	#[cfg(unix)]
+	pub tour:                 tour::Tour,
 	/// What the git blocks and the Files pane's git tabs share.
 	pub git:                  git::Git,
 	/// Carly, the assistant: her pill, last answer and agent.
@@ -984,6 +989,8 @@ impl Tern {
 			icons: favicons::Icons::default(),
 			#[cfg(native)]
 			scan: scan::Sheet::default(),
+			#[cfg(unix)]
+			tour: tour::Tour::default(),
 			git,
 			carly: carly::Carly::default(),
 			plugins: crate::plugins::Window::default(),
