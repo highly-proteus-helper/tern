@@ -80,7 +80,7 @@ versions (`src/changelog.rs`).
 - Opening an email with thousands of forwarded messages nested inside each other crashed Tern
 - In SQLite, declining a commit could mark a comment instead of the SQL keyword or crash on non-ASCII text
 - Some damaged RAR files could not be listed, or failed to open without saying what was wrong
-- On desktop, a `/live` call from another computer could leave the microphone open if you allowed it too late or disconnected from that computer
+- On desktop, a `/live` call from another computer could leave the microphone open if you allowed it too late, disconnected from that computer or lost the connection to it
 - Hovering over a file path followed by a long run of punctuation in the terminal could make Tern pause
 - Terminal programs that queried unsupported colors received their own queries back as replies
 - Task boards could slow down when card text contained many unmatched brackets or backticks

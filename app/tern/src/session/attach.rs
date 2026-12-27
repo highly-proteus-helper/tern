@@ -3223,12 +3223,12 @@ impl Session {
 				},
 				Update::Link(link) => {
 					// A new connection's daemon knows none of the calls the
-					// last one's hosted. A phone's microphone does not stay
-					// open until there is one.
+					// last one's hosted. No microphone stays open until there
+					// is one.
 					#[cfg(any(desktop, target_os = "android"))]
 					{
-						let gone = cfg!(target_os = "android")
-							&& matches!(link, crate::daemon::client::LinkState::Reconnecting { .. });
+						let gone =
+							matches!(link, crate::daemon::client::LinkState::Reconnecting { .. });
 						self
 							.live
 							.reconnected(host, (!gone).then(|| daemon.conn_id()));

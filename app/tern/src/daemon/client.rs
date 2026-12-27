@@ -1892,6 +1892,13 @@ impl Client {
 		self.shared.apply(reply);
 	}
 
+	/// The connection dropped, and is tried again.
+	#[cfg(test)]
+	pub(crate) fn drops(&self) {
+		let link = LinkState::Reconnecting { attempt: 1, error: Default::default() };
+		self.shared.push(Update::Link(link));
+	}
+
 	/// Closes this window for good, not as the app quits: unless another
 	/// window holds its key ([`Client::viewers`]), the daemon ends that
 	/// key's programs and forgets its structure, so no launch reopens it.
