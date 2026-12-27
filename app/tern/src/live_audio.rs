@@ -207,7 +207,15 @@ pub struct LiveAudio {
 impl Default for LiveAudio {
 	#[cfg(target_os = "android")]
 	fn default() -> Self {
-		Self::on_phone(|news| Box::new(stencil_platform::android::voice::Call::start(news)))
+		use stencil_platform::android::voice::{Call, PCM_FLOAT};
+
+		/// What omp-voice records in, at [`PROCESSING_SAMPLE_RATE`]: its
+		/// `crates/voice/src/device/android.rs` asks `AAudio` for that, and
+		/// exports no name for it. Other apps' calls mostly take 16 bits, as
+		/// WebRTC does.
+		const ENCODING: i32 = PCM_FLOAT;
+
+		Self::on_phone(|news| Box::new(Call::start(news, PROCESSING_SAMPLE_RATE, ENCODING)))
 	}
 
 	#[cfg(not(target_os = "android"))]
@@ -362,7 +370,7 @@ impl Hosted {
 		self.closed.notify_one();
 		self.peer.close().await;
 		let mut phone = self.phone.lock().await;
-		if phone.is_some() {
+		if let Some(side) = phone.take() {
 			// The closed peer does not wait for a microphone the system is still
 			// opening: omp-voice closes that one once it opened. Its opens take
 			// turns on one thread, so this one, which opens nothing, ends after
@@ -372,7 +380,9 @@ impl Hosted {
 				None::<(fn(&[f32]), ())>
 			});
 			let _ = last.await;
-			*phone = None;
+			// Letting go waits for the system: not on the thread every call runs
+			// on. A pool that refuses the work drops it, and the side with it.
+			let _ = stencil_os::unblock(Qos::Interactive, move || drop(side)).await;
 		}
 	}
 }

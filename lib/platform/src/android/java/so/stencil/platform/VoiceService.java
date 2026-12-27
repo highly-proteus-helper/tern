@@ -60,10 +60,12 @@ public final class VoiceService extends Service {
     // How long until a question the system did not put to the user is asked again.
     private static final long ASK_AGAIN_MS = 500;
 
-    // The call native code started last and did not stop yet (0: none), and who hears
-    // of it.
+    // The call native code started last and did not stop yet (0: none), who hears of it,
+    // and what its microphone records (VoiceRoute).
     private static long call;
     private static Listener listener;
+    private static int sampleRate;
+    private static int encoding;
     // The instance in the foreground for it.
     private static VoiceService running;
     // The user has yet to answer PERMISSION_REQUEST, maybe a call's given up meanwhile.
@@ -73,11 +75,15 @@ public final class VoiceService extends Service {
 
     /**
      * Starts call {@code id} from {@code activity}, asking the user for the microphone
-     * first unless the app has it.
+     * first unless the app has it. Native code will record mono at {@code rate} in
+     * {@code format}, one of AudioFormat's encodings.
      */
-    static synchronized void start(Activity activity, long id, Listener hears) {
+    static synchronized void start(Activity activity, long id, int rate, int format,
+            Listener hears) {
         call = id;
         listener = hears;
+        sampleRate = rate;
+        encoding = format;
         activity.runOnUiThread(() -> ask(activity, id));
     }
 
@@ -187,7 +193,7 @@ public final class VoiceService extends Service {
             if (intent.getLongExtra(EXTRA_CALL, -1) == call && running == null) {
                 try {
                     foreground();
-                    route = new VoiceRoute(this);
+                    route = new VoiceRoute(this, sampleRate, encoding);
                     running = this;
                     tell(STARTED);
                 } catch (RuntimeException e) {

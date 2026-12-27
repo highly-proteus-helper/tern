@@ -1892,10 +1892,10 @@ impl Client {
 		self.shared.apply(reply);
 	}
 
-	/// The connection dropped, and is tried again.
-	#[cfg(test)]
+	/// Drops the connection, to be tried again (window tests).
+	#[cfg(all(test, desktop))]
 	pub(crate) fn drops(&self) {
-		let link = LinkState::Reconnecting { attempt: 1, error: Default::default() };
+		let link = LinkState::Reconnecting { attempt: 1, error: String::new() };
 		self.shared.push(Update::Link(link));
 	}
 

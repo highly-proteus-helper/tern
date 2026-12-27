@@ -1117,8 +1117,8 @@ public final class StencilActivity extends NativeActivity {
     }
 
     /** Called by native code on its thread: VoiceService.start for this activity. */
-    public void startVoice(long call) {
-        VoiceService.start(this, call, StencilActivity::nativeVoice);
+    public void startVoice(long call, int sampleRate, int encoding) {
+        VoiceService.start(this, call, sampleRate, encoding, StencilActivity::nativeVoice);
     }
 
     /** Called by native code on its thread: VoiceService.stop, with its argument. */

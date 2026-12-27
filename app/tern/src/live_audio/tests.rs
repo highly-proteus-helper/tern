@@ -89,7 +89,8 @@ impl Drop for Side {
 		let devices = self.devices.lock();
 		let peer = devices.peer.upgrade();
 		let open = devices.opening || peer.is_some_and(|peer| !peer.is_closing());
-		let _ = self.goes.send((open, self.sent.lock().clone()));
+		let sent = self.sent.lock().clone();
+		let _ = self.goes.send((open, sent));
 	}
 }
 
@@ -210,7 +211,7 @@ fn opening() -> flume::Sender<()> {
 
 /// Holds up the thread every call runs on, as a speaker slow to open does,
 /// until what this returns is dropped.
-pub fn hold_up() -> flume::Sender<()> {
+fn hold_up() -> flume::Sender<()> {
 	let (release, held) = flume::unbounded::<()>();
 	let (entered, thread) = flume::unbounded();
 	stencil_os::io(Qos::Interactive).spawn(async move {
@@ -321,6 +322,14 @@ impl Rig {
 	/// How many calls start or run, whatever their host and pane.
 	pub fn open(&self) -> usize {
 		self.live.calls.lock().open.len()
+	}
+
+	/// Waits until every call that ended closed, however long that takes: the
+	/// phone can host another then.
+	pub fn freed(&self) {
+		while !self.live.calls.lock().closing.is_empty() {
+			std::thread::sleep(Duration::from_millis(2));
+		}
 	}
 
 	/// Pane 1's call.
@@ -534,6 +543,30 @@ fn every_end_of_a_running_call_lets_the_phone_go() {
 	let _news = rig.running();
 	drop(rig.live);
 	assert_eq!(let_go(&rig.gone), [offered()]);
+}
+
+/// The system takes its time to let go, as of a headset. The calls' thread
+/// goes on meanwhile, but the program is not told yet, nor the phone free.
+#[test]
+fn a_phone_slow_to_let_go_holds_up_no_other_call() {
+	let mut rig = rig();
+	// Each side waits, as it is let go, until the test hears of it.
+	let (goes, gone) = flume::bounded(0);
+	let sent = Arc::clone(&rig.sent);
+	let start = move |news: flume::Sender<PhoneNews>| -> Box<dyn Send> {
+		news.send(Err(DENIED)).unwrap();
+		Box::new(Side { devices: Arc::default(), sent: Arc::clone(&sent), goes: goes.clone() })
+	};
+	rig.live.phone = Some(Arc::new(Phone { start: Box::new(start), within: NEVER }));
+	rig.ask(1, LiveAsk::Offer);
+	watch();
+	assert_eq!(*rig.sent.lock(), NOTHING, "told before the phone was let go");
+	rig.ask(2, LiveAsk::Offer);
+	let busy = [answered(2, LiveOp::Offer, Some(BUSY))];
+	assert_eq!(*rig.sent.lock(), busy, "the phone is busy until it was let go");
+
+	let_go(&gone);
+	assert_eq!(rig.reply(1, LiveOp::Offer), answered(1, LiveOp::Offer, Some(DENIED)));
 }
 
 /// The system may still open the microphone of a peer that closed as it

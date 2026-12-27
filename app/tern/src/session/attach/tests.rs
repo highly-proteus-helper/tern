@@ -2453,8 +2453,9 @@ pub(in crate::session) mod failures {
 /// it is replaced. That one says nothing any more, neither of its link nor
 /// that it is lost, and the new one's connection may have its number. The
 /// call the window hosts for it ends all the same, or a phone's microphone
-/// would stay open; another host's call goes on. So does the call end while a
-/// dropped connection is tried again, and when its user disconnects from the host.
+/// would stay open; another host's call goes on. It ends as well while a
+/// dropped connection is tried again, and when its user disconnects from the
+/// host.
 #[cfg(desktop)]
 #[test]
 fn a_client_that_goes_ends_its_hosts_call_and_no_other() {
@@ -2493,9 +2494,7 @@ fn a_client_that_goes_ends_its_hosts_call_and_no_other() {
 		assert_eq!(rig.open(), usize::from(!theirs), "the replaced client's call ends, no other");
 		if theirs {
 			live::let_go(&rig.gone);
-			// The calls' thread frees the phone in the turn that lets its side
-			// go, and is past that once it is held up.
-			drop(live::hold_up());
+			rig.freed();
 			calls(&mut s, &paired);
 		}
 
@@ -2504,7 +2503,7 @@ fn a_client_that_goes_ends_its_hosts_call_and_no_other() {
 		assert_eq!(rig.open(), usize::from(!theirs), "a dropped connection's call ends, no other");
 		if theirs {
 			live::let_go(&rig.gone);
-			drop(live::hold_up());
+			rig.freed();
 			calls(&mut s, &paired);
 		}
 

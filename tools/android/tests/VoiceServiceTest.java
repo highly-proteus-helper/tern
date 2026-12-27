@@ -56,6 +56,10 @@ public final class VoiceServiceTest extends Instrumentation {
     // How long a call is watched for what it must not hear.
     private static final long WATCHED_MS = 2_000;
 
+    // What the call's microphone records.
+    private static final int SAMPLE_RATE = 48_000;
+    private static final int ENCODING = AudioFormat.ENCODING_PCM_FLOAT;
+
     private static final String CAMERA = "android.permission.CAMERA";
     private static final String MICROPHONE = "android.permission.RECORD_AUDIO";
     // What an activity asks the system's permission question with (PackageManager's
@@ -274,7 +278,7 @@ public final class VoiceServiceTest extends Instrumentation {
         AudioManager.AudioRecordingCallback news = (AudioManager.AudioRecordingCallback)
                 get(get(running(), "route"), "microphone");
         int conversation = MediaRecorder.AudioSource.VOICE_COMMUNICATION;
-        AudioRecord microphone = recorder(conversation, AudioFormat.ENCODING_PCM_FLOAT);
+        AudioRecord microphone = recorder(conversation, ENCODING);
         AudioRecord other = recorder(conversation, AudioFormat.ENCODING_PCM_16BIT);
         AudioRecord third =
                 recorder(MediaRecorder.AudioSource.MIC, AudioFormat.ENCODING_PCM_16BIT);
@@ -333,8 +337,8 @@ public final class VoiceServiceTest extends Instrumentation {
         // What the system told of until then is through, too.
         onMain(() -> { });
         long time = field(VoiceRoute.class, "SILENCED_MS").getLong(null);
-        AudioRecord microphone = recorder(MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                AudioFormat.ENCODING_PCM_FLOAT);
+        AudioRecord microphone =
+                recorder(MediaRecorder.AudioSource.VOICE_COMMUNICATION, ENCODING);
         AudioRecord other =
                 recorder(MediaRecorder.AudioSource.MIC, AudioFormat.ENCODING_PCM_16BIT);
         ConditionVariable held = new ConditionVariable();
@@ -467,7 +471,7 @@ public final class VoiceServiceTest extends Instrumentation {
     }
 
     private static AudioRecord recorder(int source, int encoding) {
-        return new AudioRecord(source, 48_000, AudioFormat.CHANNEL_IN_MONO, encoding, 48_000);
+        return new AudioRecord(source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, encoding, 48_000);
     }
 
     private void shell(String command) throws Exception {
@@ -506,7 +510,8 @@ public final class VoiceServiceTest extends Instrumentation {
     }
 
     private void start(Activity activity, long id) {
-        VoiceService.start(activity, id, (call, state) -> heard.add(call == id ? state : -1));
+        VoiceService.start(activity, id, SAMPLE_RATE, ENCODING,
+                (call, state) -> heard.add(call == id ? state : -1));
     }
 
     private void hears(int expected) throws Exception {

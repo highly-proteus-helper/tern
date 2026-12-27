@@ -44,6 +44,9 @@ const GONE: i32 = 4;
 /// Android silences the microphone: the call must end.
 const SILENCED: i32 = 5;
 
+/// `AudioFormat.ENCODING_PCM_FLOAT`, for [`Call::start`].
+pub const PCM_FLOAT: i32 = 4;
+
 /// How long the ending process waits for the call to close its devices.
 const CLOSE_WAIT: Duration = Duration::from_secs(1);
 
@@ -84,7 +87,11 @@ pub struct Call(i64);
 
 impl Call {
 	/// Starts a call, asking the user for the microphone first if need be.
-	pub fn start(news: flume::Sender<News>) -> Self {
+	///
+	/// The caller will record mono at `sample_rate` in `encoding`, one of
+	/// `AudioFormat`'s ([`PCM_FLOAT`]): the system tells of every app's
+	/// recordings, and the call's is known by that.
+	pub fn start(news: flume::Sender<News>, sample_rate: u32, encoding: i32) -> Self {
 		static NEXT: AtomicI64 = AtomicI64::new(1);
 		let call = Self(NEXT.fetch_add(1, Ordering::Relaxed));
 		*CALL.lock() = Some((call.0, news));
@@ -99,9 +106,11 @@ impl Call {
 					native_voice as *mut c_void,
 				)])?;
 			}
-			env.call_method(activity, jni_str!("startVoice"), jni_sig!("(J)V"), &[JValue::Long(
-				call.0,
-			)])?;
+			env.call_method(activity, jni_str!("startVoice"), jni_sig!("(JII)V"), &[
+				JValue::Long(call.0),
+				JValue::Int(sample_rate.cast_signed()),
+				JValue::Int(encoding),
+			])?;
 			Ok(())
 		});
 		if let Err(error) = started {

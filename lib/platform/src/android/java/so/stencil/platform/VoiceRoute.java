@@ -48,14 +48,6 @@ final class VoiceRoute extends AudioDeviceCallback {
      */
     private static final long SILENCED_MS = 250;
 
-    /**
-     * What native code records, beside mono: omp-voice's PROCESSING_SAMPLE_RATE, in the
-     * format its crates/voice/src/device/android.rs asks AAudio for. Other apps' calls
-     * mostly take 16 bits, as WebRTC does.
-     */
-    private static final int SAMPLE_RATE = 48_000;
-    private static final int ENCODING = AudioFormat.ENCODING_PCM_FLOAT;
-
     private static final String TAG = "stencil";
 
     private final AudioManager audio;
@@ -63,11 +55,16 @@ final class VoiceRoute extends AudioDeviceCallback {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Microphone microphone;
     private final Runnable end = this::endSilenced;
+    // What native code records, beside mono (an AudioFormat's).
+    private final int sampleRate;
+    private final int encoding;
     // Before Android 12: Bluetooth's audio link was asked for.
     private boolean bluetooth;
     private boolean closed;
 
-    VoiceRoute(Context context) {
+    VoiceRoute(Context context, int sampleRate, int encoding) {
+        this.sampleRate = sampleRate;
+        this.encoding = encoding;
         audio = context.getSystemService(AudioManager.class);
         focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(new AudioAttributes.Builder()
@@ -145,9 +142,9 @@ final class VoiceRoute extends AudioDeviceCallback {
             AudioFormat format = recording.getClientFormat();
             return recording.getClientAudioSource()
                             == MediaRecorder.AudioSource.VOICE_COMMUNICATION
-                    && format.getSampleRate() == SAMPLE_RATE
+                    && format.getSampleRate() == sampleRate
                     && format.getChannelCount() == 1
-                    && format.getEncoding() == ENCODING
+                    && format.getEncoding() == encoding
                     && !others.contains(recording.getClientAudioSessionId());
         }
     }

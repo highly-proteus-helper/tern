@@ -3227,11 +3227,10 @@ impl Session {
 					// is one.
 					#[cfg(any(desktop, target_os = "android"))]
 					{
-						let gone =
-							matches!(link, crate::daemon::client::LinkState::Reconnecting { .. });
-						self
-							.live
-							.reconnected(host, (!gone).then(|| daemon.conn_id()));
+						use crate::daemon::client::LinkState;
+
+						let up = !matches!(link, LinkState::Reconnecting { .. });
+						self.live.reconnected(host, up.then(|| daemon.conn_id()));
 					}
 					if self.link_changed(host, link) {
 						// The connection reached may be a daemon that started or
