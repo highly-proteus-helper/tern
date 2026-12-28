@@ -50,7 +50,6 @@ impl Document {
 	}
 }
 
-
 /// Makes `held` the container and axis whose scrollbar the pointer holds
 /// ([`super::InputState::bar`]). The one that lets go keeps showing for the
 /// usual hold and fade after a scroll.
