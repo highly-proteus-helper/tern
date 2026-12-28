@@ -24,10 +24,6 @@ versions (`src/changelog.rs`).
 - On desktop, a `/live` call from another computer could leave the microphone open if you allowed it too late, disconnected from that computer or lost the connection to it
 - If you cancelled a connection and added another computer, a late answer from the first could take its place, and what you typed could reach the wrong computer
 
-#### omp & agent chats
-
-- Clicking a web address in inline code copied it instead of opening it
-
 ## 1.0.6
 
 ### Added
@@ -114,6 +110,8 @@ versions (`src/changelog.rs`).
 #### omp & agent chats
 
 - **Approve and execute** in plan reviews was unreadable in light themes
+- Folded thinking steps could briefly expand and jump while new work streamed in
+- Clicking a web address in inline code copied it instead of opening it
 - On touchscreens, dragging a text selection to a chat's edge didn't scroll it
 - Long chats could freeze or stutter
 - Text you just typed could briefly disappear while omp was busy
