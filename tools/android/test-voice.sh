@@ -55,7 +55,8 @@ EOF
 	-I "$android_jar" --manifest "$work/AndroidManifest.xml" "$work/res.zip"
 mkdir "$work/classes"
 tools/android/file-media.sh "$work"
-javac --release 8 -nowarn -classpath "$android_jar" -d "$work/classes" \
+source tools/android/deps.sh
+javac --release 8 -nowarn -classpath "$android_jar:$work/webkit.jar" -d "$work/classes" \
 	$(find lib/platform/src/android/java -name '*.java') \
 	"$work/so/stencil/platform/FileMediaCatalog.java" \
 	"$work/so/stencil/platform/R.java" tools/android/tests/VoiceServiceTest.java
