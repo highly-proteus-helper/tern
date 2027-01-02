@@ -3890,7 +3890,7 @@ fn a_client_that_goes_ends_its_hosts_call_and_no_other() {
 			calls(&mut s, &paired);
 		}
 
-		paired.client.drops();
+		paired.client.redials();
 		s.poll();
 		assert_eq!(rig.open(), usize::from(!theirs), "a dropped connection's call ends, no other");
 		if theirs {

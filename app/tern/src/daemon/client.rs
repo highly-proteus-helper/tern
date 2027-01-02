@@ -1988,9 +1988,10 @@ impl Client {
 		}
 	}
 
-	/// Drops the connection, to be tried again (window tests).
+	/// Tells the window a dropped connection is being tried again (window
+	/// tests).
 	#[cfg(all(test, desktop))]
-	pub(crate) fn drops(&self) {
+	pub(crate) fn redials(&self) {
 		let link = LinkState::Reconnecting { attempt: 1, error: String::new() };
 		self.shared.push(Update::Link(link));
 	}
